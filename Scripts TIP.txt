@@ -1,0 +1,116 @@
+############ Script density TIP4P/ε ################
+
+units      real
+dimension  3
+boundary   p p p
+atom_style full
+
+read_data system.data
+
+group ox type 1
+group hy type 2
+
+pair_style     lj/cut/tip4p/long 1 2 1 1 0.105 10.0
+kspace_style   pppm/tip4p 1.0e-4
+pair_modify    tail yes
+pair_coeff     * * 0.00 0.00 # All-All                                               
+pair_coeff     1 1 0.18481 3.165 # O-O                                                
+
+bond_style  harmonic
+bond_coeff  1 1000 0.9572   #O-H
+angle_style harmonic
+angle_coeff 1 1000 104.52    #H-O-H
+
+velocity all create 300 87287 rot yes dist gaussian
+
+variable t equal time
+variable msd equal c_MSD[4]
+compute MSD all msd com yes
+fix ave_msd all ave/time 10 1 20000 c_MSD[4] file msd.dat
+
+neighbor 2.0 bin                        
+neigh_modify every 1 delay 10 check no
+
+thermo 200
+
+thermo_style custom step temp ke pe etotal press density vol lx atoms
+
+timestep 1.0
+fix 4 all nvt temp 300 300 10
+run 1000000
+
+dump production all custom 20000 dump-production.lammpstrj id type x y z
+dump_modify production sort id
+
+compute myRDF all rdf 1000 1 1 1 2 2 2
+fix 3 all ave/time 1 100000 100000 c_myRDF[*] file tip4pe_rdf.data mode vector
+
+unfix 4
+timestep 1.0
+fix 5 all npt temp 300 300 1000.0 iso 100.0 100.0 1000.0
+run 1000000
+unfix 5
+
+fix 6 all npt temp 300 300 1000.0 iso 1.0 1.0 1000.0
+run_style      verlet                              
+run		10000000  
+
+
+##################### Script MSD TIP4P/ε ########################
+
+units      real
+dimension  3
+boundary   p p p
+atom_style full
+
+read_data system.data
+
+group ox type 1
+group hy type 2
+
+pair_style     lj/cut/tip4p/long 1 2 1 1 0.105 10.0                                 
+kspace_style   pppm/tip4p 1.0e-4
+pair_modify    mix arithmetic
+pair_coeff     * * 0.00 0.00 # All-All                                               
+pair_coeff     1 1 0.1848 3.165 # O-O                                                
+
+bond_style  harmonic
+bond_coeff  1 1000 0.9572   #O-H
+angle_style harmonic
+angle_coeff 1 1000 104.52    #H-O-H
+fix 1 all shake 0.0001 10 0 b 1 a 1           
+
+velocity all create 300 87287 
+
+variable t equal time
+variable msd equal c_MSD[4]
+compute MSD all msd com yes
+fix ave_msd all ave/time 10 1 20000 c_MSD[4] file msd.dat
+
+neighbor 2.0 bin                         
+neigh_modify every 1 delay 10 check no
+
+thermo 200
+
+thermo_style custom step temp ke pe etotal press density vol lx atoms
+
+fix langevin1 all langevin 300 300 100 48279
+fix 2 all nve
+
+timestep 1.0
+run 200000
+
+unfix langevin1
+unfix 2
+fix 4 all nvt temp 300 300 10
+
+run 400000
+
+dump production all custom 20000 dump-production.lammpstrj id type x y z
+dump_modify production sort id
+
+compute myRDF all rdf 2000 1 1 1 2 2 2
+fix 3 all ave/time 2 1000 2000 c_myRDF[*] file tip4pe_rdf.data mode vector
+
+run_style      verlet                              
+run		2000000                                         
